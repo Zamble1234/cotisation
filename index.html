@@ -84,7 +84,7 @@ h2 small{font-size:13px;color:var(--tx2);font-weight:500;letter-spacing:0}
 .btn.s{background:var(--card);color:var(--tx);box-shadow:none;border:1px solid var(--line)}
 .btn.r{background:var(--card);color:#ef4444;box-shadow:none;border:1px solid var(--line)}
 .btn.w{background:#25d366;box-shadow:0 10px 22px -10px rgba(37,211,102,.7)}
-.x{border:0;background:none;color:#ef4444;font-size:19px;cursor:pointer;padding:4px}
+.x{border:0;background:none;color:#ef4444;font-size:21px;cursor:pointer;padding:6px 10px}
 .mini{display:flex;gap:8px;padding:12px 18px}
 .mini .seg{margin:0;flex:1}
 .lock{padding:30px 22px;text-align:center}
@@ -110,17 +110,17 @@ h2 small{font-size:13px;color:var(--tx2);font-weight:500;letter-spacing:0}
 const KEY="cotisation-decembre-v2";
 const ICON=document.querySelector('link[rel=icon][sizes="192x192"]').href,ICON_L=document.querySelector('link[rel=icon][sizes="512x512"]').href;
 
-let S={cfg:{boy:2000,girl:1000,pin:"1234",deadline:"2026-12-31",msg:"Bienvenue ! Les cotisations de décembre sont ouvertes. Merci à tous pour votre engagement.",msgDate:""},members:[]};
+let S={cfg:{boy:5000,girl:3000,tshirt:2500,pin:"1234",deadline:"2026-12-31",msg:"Bienvenue ! Les cotisations de décembre sont ouvertes. Merci à tous pour votre engagement.",msgDate:""},members:[]};
 try{const r=JSON.parse(localStorage.getItem(KEY));if(r)S=r}catch(e){}
 function norm(){S.members.forEach(m=>{if(!Array.isArray(m.pays)){const d=+(m.g==="M"?S.cfg.boy:S.cfg.girl)||0;m.pays=m.paid?[{a:d,d:m.date||""}]:[];delete m.paid;delete m.date}})}
 norm();
 /* ====== SYNCHRONISATION (Supabase) : colle ici tes 2 valeurs pour partager les données entre tous les téléphones ====== */
-const SB={url:"https://wowejhjmrnbvpekfgmdd.supabase.co",key:"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Indvd2VqaGptcm5idnBla2ZnbWRkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4NTA4MjEsImV4cCI6MjExMTQyNjgyMX0.i89pK7yI6aUgnX1WvwBGRG6GYNgYVUPVH17FVLQhIyY",email:"admin@cotisation.app"};
+const SB={url:"https://wowejhjmrnbvpekfgmdd.supabase.co",key:"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Indvd2VqaGptcm5idnBla2ZnbWRkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4NTA4MjEsImV4cCI6MjExMTQyNjgyMX0.i89pK7yI6aUgnX1WvwBGRG6GYNgYVUPVH17FVLQhIyY",email:"admin@cotisation.app",cash:"caissier@cotisation.app"};
 const CLOUD=!!(SB.url&&SB.key),API=SB.url.replace(/\/$/,"");
 let tok="",rtok="",tokExp=0;
 const H=t=>({"apikey":SB.key,"Authorization":"Bearer "+(t||SB.key),"Content-Type":"application/json"});
 function setTok(d){tok=d.access_token;rtok=d.refresh_token;tokExp=Date.now()+((+d.expires_in||3600)-60)*1000}
-async function auth(pw){const r=await fetch(API+"/auth/v1/token?grant_type=password",{method:"POST",headers:H(),body:JSON.stringify({email:SB.email,password:pw})});const d=await r.json();if(!r.ok)throw 0;setTok(d)}
+async function auth(pw,em){const r=await fetch(API+"/auth/v1/token?grant_type=password",{method:"POST",headers:H(),body:JSON.stringify({email:em||SB.email,password:pw})});const d=await r.json();if(!r.ok)throw 0;setTok(d)}
 async function token(){if(Date.now()>tokExp){const r=await fetch(API+"/auth/v1/token?grant_type=refresh_token",{method:"POST",headers:H(),body:JSON.stringify({refresh_token:rtok})});const d=await r.json();if(!r.ok)throw 0;setTok(d)}return tok}
 let seen=null;try{seen=JSON.parse(localStorage.getItem("cot-seen"))}catch(e){}
 const pk=m=>(m.pays||[]).map(p=>m.id+"|"+p.d+"|"+p.a);
@@ -132,13 +132,14 @@ window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();dip=e;if(ta
 window.addEventListener("appinstalled",()=>{dip=null;toast("Application installée")});
 async function install(){if(!dip)return;dip.prompt();await dip.userChoice;dip=null;render()}
 async function askNotif(){if(!("Notification" in window))return toast("Non pris en charge ici");const p=await Notification.requestPermission();toast(p==="granted"?"Notifications activées":"Notifications refusées")}
-async function push(){if(!CLOUD||!admin)return;try{const c=JSON.parse(JSON.stringify(S));delete c.cfg.pin;const r=await fetch(API+"/rest/v1/cotisation?id=eq.1",{method:"PATCH",headers:{...H(await token()),"Prefer":"return=minimal"},body:JSON.stringify({data:c})});if(!r.ok)throw 0;markSeen()}catch(e){toast("Échec de la synchronisation")}}
-async function pull(){if(!CLOUD||admin)return;try{const r=await fetch(API+"/rest/v1/cotisation?id=eq.1&select=data",{headers:H(),cache:"no-store"});if(!r.ok)return;const d=((await r.json())[0]||{}).data;if(!d||!d.cfg)return;const pin=S.cfg.pin,before=JSON.stringify(S);S={cfg:Object.assign({},S.cfg,d.cfg),members:Object.values(d.members||{})};S.cfg.pin=pin;norm();notify();const after=JSON.stringify(S);if(after!==before){try{localStorage.setItem(KEY,after)}catch(e){}const a=document.activeElement;if(!(a&&/INPUT|TEXTAREA/.test(a.tagName)))render()}}catch(e){}}
-let tab="home",admin=false,newG="M",flt="all",q="",first=true;
-const save=()=>{if(!admin)return;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}push()};
+let lastPush=0,pushing=0;
+async function push(){if(!CLOUD||(!admin&&!cashier))return;pushing++;try{const c=JSON.parse(JSON.stringify(S));delete c.cfg.pin;delete c.cfg.cpin;const r=await fetch(API+"/rest/v1/cotisation?id=eq.1",{method:"PATCH",headers:{...H(await token()),"Prefer":"return=minimal"},body:JSON.stringify({data:c})});if(!r.ok)throw 0;markSeen()}catch(e){toast("Échec de la synchronisation")}finally{pushing--;lastPush=Date.now()}}
+async function pull(force){if(!CLOUD)return;const t0=Date.now();try{const r=await fetch(API+"/rest/v1/cotisation?id=eq.1&select=data",{headers:H(),cache:"no-store"});if(!r.ok)return;const d=((await r.json())[0]||{}).data;if(!d||!d.cfg)return;if(pushing||lastPush>t0)return;const pin=S.cfg.pin,cp=S.cfg.cpin,before=JSON.stringify(S);S={cfg:Object.assign({},S.cfg,d.cfg),members:Object.values(d.members||{})};S.cfg.pin=pin;S.cfg.cpin=cp;norm();notify();const after=JSON.stringify(S);if(after!==before){try{localStorage.setItem(KEY,after)}catch(e){}const a=document.activeElement;if(!force&&!(a&&/INPUT|TEXTAREA/.test(a.tagName)))render()}}catch(e){}}
+let tab="home",admin=false,cashier=false,newG="M",flt="all",q="",first=true;
+const save=()=>{if(!admin&&!cashier)return;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}push()};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const n=v=>Number(v).toLocaleString("fr-FR");
-const due=m=>+(m.g==="M"?S.cfg.boy:S.cfg.girl)||0;
+const due=m=>(+(m.g==="M"?S.cfg.boy:S.cfg.girl)||0)+(m.ts?(+S.cfg.tshirt||0):0);
 const $=id=>document.getElementById(id);
 function toast(t){const e=$("toast");e.textContent=t;e.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("show"),1900)}
 const av=m=>`<div class="av ${m.g}">${esc((m.name.trim()[0]||"?").toUpperCase())}</div>`;
@@ -159,14 +160,14 @@ function rows(){
   if(!M.length)return`<div class="empty"><b>Aucun membre pour l’instant</b>L’administrateur peut les ajouter dans Réglages.</div>`;
   const ql=q.toLowerCase(),l=M.filter(m=>m.name.toLowerCase().includes(ql)||(m.tel||"").includes(q));
   if(!l.length)return`<div class="empty"><b>Aucun résultat</b>Essaie un autre nom.</div>`;
-  return l.map(m=>`<div class="row">${badge(m)}<div class="nm2"><div class="ln"><span class="${full(m)?"p":""}">${esc(m.name)}</span></div><small>${tel(m)}</small></div><span class="amt">${got(m)>0&&!full(m)?n(got(m))+" / ":""}${n(due(m))} F</span></div>`).join("");
+  return l.map(m=>`<div class="row">${badge(m)}<div class="nm2"><div class="ln"><span class="${full(m)?"p":""}">${esc(m.name)}</span></div><small>${tel(m)}${m.ts?" · 👕":""}</small></div><span class="amt">${got(m)>0&&!full(m)?n(got(m))+" / ":""}${n(due(m))} F</span></div>`).join("");
 }
 function home(){
   const s=stats(),dd=new Date(S.cfg.deadline+"T12:00:00").toLocaleDateString("fr-FR",{day:"numeric",month:"short"});
   return`<div class="top" style="margin:14px 4px 10px"><div><p>Jeunes · Décembre</p><h1 style="font-size:30px">Cotisation</h1></div><span class="pill">Limite <b>${dd}</b> · ${dl()}</span></div>
   <div class="card hero" style="padding:12px 16px;gap:14px"><div class="ring" style="width:84px;height:84px"><svg width="128" height="128" viewBox="0 0 128 128" style="width:100%;height:100%"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c7cff"/><stop offset="1" stop-color="#f0587f"/></linearGradient></defs><circle class="bg" cx="64" cy="64" r="52"/><circle class="fg" id="fg" cx="64" cy="64" r="52"/></svg><b style="font-size:19px">${s.pct}%</b></div>
   <div><small>Total collecté</small><div class="sum" style="font-size:24px;margin:1px 0 4px"><span style="margin:0;font-size:inherit;color:inherit;letter-spacing:inherit" id="cnt" data-v="${s.got}">${first?0:n(s.got)}</span><span style="font-size:13px">FCFA</span></div>
-  <div class="meta" style="font-size:12px;line-height:1.45">Reste <b>${n(Math.max(0,s.exp-s.got))} F</b> · ${s.P.length}/${s.M.length} ont tout payé<br>Garçons ${n(S.cfg.boy)} F · Filles ${n(S.cfg.girl)} F</div></div></div>
+  <div class="meta" style="font-size:12px;line-height:1.45">Reste <b>${n(Math.max(0,s.exp-s.got))} F</b> · ${s.P.length}/${s.M.length} ont tout payé<br>Garçons ${n(S.cfg.boy)} F · Filles ${n(S.cfg.girl)} F · 👕 ${n(S.cfg.tshirt||0)} F</div></div></div>
   <div class="card ann" style="margin-top:10px;padding:9px 14px;gap:10px;align-items:center"><div class="ic" style="width:28px;height:28px;font-size:14px;border-radius:9px">📣</div><p style="font-size:13.5px;line-height:1.35">${esc(S.cfg.msg||"Aucune annonce pour le moment.")}</p></div>
   <h2 style="margin:16px 4px 8px;font-size:18px">Membres <small>${S.members.length}</small></h2>
   <div class="card search" style="height:42px;margin-bottom:10px"><span>🔎</span><input id="q" placeholder="Rechercher un nom ou un numéro" value="${esc(q)}" oninput="q=this.value;$('list').innerHTML=rows()"></div>
@@ -175,26 +176,27 @@ function home(){
 }
 function paid(){
   const s=stats(),L=[];
-  s.M.forEach(m=>(m.pays||[]).forEach(p=>L.push({m,a:+p.a||0,d:p.d||""})));
+  s.M.forEach(m=>(m.pays||[]).forEach(p=>L.push({m,a:+p.a||0,d:p.d||"",by:p.by||""})));
   L.sort((a,b)=>b.d.localeCompare(a.d));
   const h=`<div class="top"><div><p>${L.length} versement${L.length>1?"s":""}</p><h1>Payés</h1></div><span class="pill"><b>${n(s.got)} F</b></span></div>`;
   if(!L.length)return h+`<div class="card empty"><b>Aucun versement pour l’instant</b>Chaque paiement, même partiel, apparaîtra ici.</div>`;
   const g={};L.forEach(x=>{const k=x.d?new Date(x.d).toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"}):"Date inconnue";(g[k]=g[k]||[]).push(x)});
-  return h+Object.keys(g).map(k=>`<h2 style="text-transform:capitalize">${k}<small>${n(g[k].reduce((a,x)=>a+x.a,0))} F</small></h2><div class="card">${g[k].map(x=>`<div class="row"><span class="st ok bd">${n(x.a)} F</span><div class="nm">${esc(x.m.name)}<small>${full(x.m)?"Totalité payée":"Reste "+n(due(x.m)-got(x.m))+" F"}</small></div></div>`).join("")}</div>`).join("");
+  return h+Object.keys(g).map(k=>`<h2 style="text-transform:capitalize">${k}<small>${n(g[k].reduce((a,x)=>a+x.a,0))} F</small></h2><div class="card">${g[k].map(x=>`<div class="row"><span class="st ok bd">${n(x.a)} F</span><div class="nm">${esc(x.m.name)}<small>${x.d?new Date(x.d).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})+" · ":""}${full(x.m)?"Totalité payée":"Reste "+n(due(x.m)-got(x.m))+" F"}${x.by==="caissier"?" · caissier":""}</small></div></div>`).join("")}</div>`).join("");
 }
 function adminPanel(){
   const top=`<div class="top"><div><p>Mode activé</p><h1>Administrateur</h1></div></div>`;
   if(!admin)return top+`<div class="card lock"><div class="ic">🔒</div><h3>Espace administrateur</h3><p>Entre le code pour modifier les paiements.</p><input id="pin" type="password" inputmode="numeric" maxlength="8" placeholder="••••" onkeydown="if(event.key==='Enter')login()"><button class="btn" onclick="login()">Déverrouiller</button></div>`;
-  const L=[...S.members].sort((a,b)=>a.name.localeCompare(b.name)).map(m=>`<div class="row"><i class="dot" style="flex:none;background:${full(m)?"var(--ok)":got(m)>0?"var(--warn)":"#ff6b6b"}"></i><div class="nm">${esc(m.name)}<small>${esc(m.tel||"Pas de numéro")}</small><small>${n(got(m))} / ${n(due(m))} F</small></div><button class="x" style="color:var(--tx2)" onclick="editTel('${m.id}')" aria-label="Modifier le numéro">☎</button><button class="x" style="color:var(--ok)" onclick="addPay('${m.id}')" aria-label="Ajouter un versement">＋</button><button class="x" style="color:var(--tx2)" onclick="undoPay('${m.id}')" aria-label="Annuler le dernier versement">↺</button><button class="x" onclick="rm('${m.id}')" aria-label="Supprimer">✕</button></div>`).join("");
+  const L=[...S.members].sort((a,b)=>a.name.localeCompare(b.name)).map(m=>`<div class="row" style="flex-wrap:wrap"><i class="dot" style="flex:none;background:${full(m)?"var(--ok)":got(m)>0?"var(--warn)":"#ff6b6b"}"></i><div class="nm">${esc(m.name)}<small>${esc(m.tel||"Pas de numéro")}</small><small>${n(got(m))} / ${n(due(m))} F</small></div><div style="flex-basis:100%;display:flex;justify-content:space-around;padding:2px 0 0 22px"><button class="x" style="opacity:${m.ts?1:.3}" onclick="togTs('${m.id}')" aria-label="T-shirt">👕</button><button class="x" style="color:var(--tx2)" onclick="editTel('${m.id}')" aria-label="Modifier le numéro">☎</button><button class="x" style="color:var(--ok)" onclick="addPay('${m.id}')" aria-label="Ajouter un versement">＋</button><button class="x" style="color:var(--tx2)" onclick="undoPay('${m.id}')" aria-label="Annuler le dernier versement">↺</button><button class="x" onclick="rm('${m.id}')" aria-label="Supprimer">✕</button></div></div>`).join("");
   return top+`<h2>Paiements <small>${S.members.length} membres</small></h2><div class="card">${L||'<div class="empty"><b>Aucun membre</b>Ajoute le premier ci-dessous.</div>'}</div>
-  <h2>Ajouter un membre</h2><div class="card"><div class="f"><input id="nn" style="text-align:left" placeholder="Nom complet" onkeydown="if(event.key==='Enter')add()"></div><div class="f"><input id="nt" type="tel" inputmode="tel" style="text-align:left" placeholder="Numéro de téléphone" onkeydown="if(event.key==='Enter')add()"></div><div class="mini"><div class="seg"><button class="${newG==="M"?"on":""}" onclick="newG='M';render()">Garçon</button><button class="${newG==="F"?"on":""}" onclick="newG='F';render()">Fille</button></div></div></div>
+  <h2>Ajouter un membre</h2><div class="card"><div class="f"><input id="nn" style="text-align:left" placeholder="Nom complet" onkeydown="if(event.key==='Enter')add()"></div><div class="f"><input id="nt" type="tel" inputmode="tel" style="text-align:left" placeholder="Numéro de téléphone" onkeydown="if(event.key==='Enter')add()"></div><div class="f"><label style="flex:1;width:auto">👕 T-shirt (${n(S.cfg.tshirt||0)} F)</label><label class="sw"><input type="checkbox" id="nts" checked><i></i></label></div><div class="mini"><div class="seg"><button class="${newG==="M"?"on":""}" onclick="newG='M';render()">Garçon</button><button class="${newG==="F"?"on":""}" onclick="newG='F';render()">Fille</button></div></div></div>
   <button class="btn" onclick="add()">Ajouter</button>
   <h2>Annonce</h2><div class="card"><div class="f"><textarea id="msg" placeholder="Écris un message pour le groupe">${esc(S.cfg.msg)}</textarea></div></div>
   <button class="btn s" onclick="setMsg()">Publier l’annonce</button>
   <h2>Règles du groupe</h2><div class="card"><div class="f"><textarea id="rl" style="min-height:150px">${esc(S.cfg.rules||DEF_RULES)}</textarea></div></div>
   <button class="btn s" onclick="setRules()">Publier les règles</button>
-  <h2>Cotisation</h2><div class="card"><div class="f"><label>Garçons (F)</label><input type="number" id="boy" inputmode="numeric" value="${S.cfg.boy}"></div><div class="f"><label>Filles (F)</label><input type="number" id="girl" inputmode="numeric" value="${S.cfg.girl}"></div><div class="f"><label>Date limite</label><input type="date" id="dl" value="${S.cfg.deadline}"></div></div>
+  <h2>Cotisation</h2><div class="card"><div class="f"><label>Garçons (F)</label><input type="number" id="boy" inputmode="numeric" value="${S.cfg.boy}"></div><div class="f"><label>Filles (F)</label><input type="number" id="girl" inputmode="numeric" value="${S.cfg.girl}"></div><div class="f"><label>T-shirt (F)</label><input type="number" id="tsh" inputmode="numeric" value="${S.cfg.tshirt||0}"></div><div class="f"><label>Date limite</label><input type="date" id="dl" value="${S.cfg.deadline}"></div></div>
   <button class="btn s" onclick="setAmt()">Enregistrer</button>
+  <button class="btn s" onclick="allTs()">👕 Ajouter le T-shirt à tous les membres</button>
   <h2>Sauvegarde et sécurité</h2><div class="card"><div class="f"><label>Nouveau code</label><input type="password" id="np" inputmode="numeric" placeholder="6 caractères min."></div></div>
   <button class="btn s" onclick="setPin()">Changer le code</button>
   <button class="btn s" onclick="exp()">Exporter les données</button>
@@ -204,15 +206,23 @@ function adminPanel(){
 let sub="";
 const DEF_RULES="1. La cotisation se paie avant la date limite.\n2. Le montant est différent pour les garçons et pour les filles.\n3. Seul l’administrateur valide les paiements.\n4. Le nom de celui qui a payé est barré sur l’accueil.\n5. Respect et bonne ambiance entre tous les membres.";
 function setRules(){if(!admin)return;S.cfg.rules=$("rl").value.trim();save();toast("Règles publiées")}
+const LOCK=(t,p)=>`<div class="card lock"><div class="ic">🔒</div><h3>${t}</h3><p>${p}</p><input id="pin" type="password" inputmode="numeric" maxlength="8" placeholder="••••" onkeydown="if(event.key==='Enter')login()"><button class="btn" onclick="login()">Activer</button></div>`;
+function cashierPanel(){
+  const L=[...S.members].sort((a,b)=>a.name.localeCompare(b.name)).map(m=>`<div class="row"><i class="dot" style="flex:none;background:${full(m)?"var(--ok)":got(m)>0?"var(--warn)":"#ff6b6b"}"></i><div class="nm">${esc(m.name)}<small>${esc(m.tel||"Pas de numéro")}</small><small>${n(got(m))} / ${n(due(m))} F${m.ts?" · 👕":""}</small></div><button class="x" style="color:var(--ok);font-size:24px" onclick="addPay('${m.id}')" aria-label="Ajouter un versement">＋</button><button class="x" style="color:var(--tx2)" onclick="undoPay('${m.id}')" aria-label="Annuler le dernier versement">↺</button></div>`).join("");
+  const HV=[];S.members.forEach(m=>(m.pays||[]).forEach(p=>HV.push({m,a:+p.a||0,d:p.d||""})));HV.sort((a,b)=>b.d.localeCompare(a.d));
+  const hist=HV.slice(0,10).map(x=>`<div class="row"><div class="nm">${esc(x.m.name)}<small>${x.d?new Date(x.d).toLocaleString("fr-FR",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):""}</small></div><span class="st ok">${n(x.a)} F</span></div>`).join("");
+  return`<div class="top"><div><p>Mode activé</p><h1>Caissier</h1></div></div><h2>Versements <small>${S.members.length} membres</small></h2><div class="card">${L||'<div class="empty"><b>Aucun membre</b>L’administrateur doit d’abord ajouter les membres.</div>'}</div>${hist?`<h2>Derniers versements</h2><div class="card">${hist}</div>`:""}<button class="btn r" onclick="cashier=false;sub='';render();toast('Mode caissier désactivé')">Quitter le mode caissier</button>`;
+}
 function settings(){
   const top=(p,t)=>`<div class="top"><div><p>${p}</p><h1>${t}</h1></div></div>`;
   const back=`<button class="btn s" style="margin:0 0 14px;width:auto;padding:9px 16px;font-size:14px" onclick="sub='';render()">‹ Réglages</button>`;
   if(sub==="rules")return back+top("Pour tout le monde","Règles")+`<div class="card ann"><div class="ic">📜</div><p>${esc(S.cfg.rules||DEF_RULES)}</p></div>`;
+  if(sub==="cash"){if(cashier)return back+cashierPanel();return back+top("Accès protégé","Caissier")+LOCK("Mode caissier","Entre le code du caissier pour enregistrer les versements.")}
   if(sub==="admin"){
     if(admin)return back+adminPanel();
     return back+top("Accès protégé","Administrateur")+`<div class="card lock"><div class="ic">🔒</div><h3>Mode administrateur</h3><p>Entre le code pour activer le mode administrateur.</p><input id="pin" type="password" inputmode="numeric" maxlength="8" placeholder="••••" onkeydown="if(event.key==='Enter')login()"><button class="btn" onclick="login()">Activer</button></div>`;
   }
-  return top("Application","Réglages")+`<div class="card"><div class="row" style="cursor:pointer" onclick="sub='rules';render()"><div class="av" style="background:linear-gradient(135deg,#8b5cf6,#5b5bf0)">📜</div><div class="nm">Règles du groupe<small>Ce que tout le monde doit respecter</small></div><span style="color:var(--tx2);font-size:22px">›</span></div><div class="row" style="cursor:pointer" onclick="sub='admin';render()"><div class="av" style="background:linear-gradient(135deg,#f59f00,#f0587f)">🔑</div><div class="nm">Mode administrateur<small>${admin?"Vous pouvez modifier":"Réservé à l’administrateur"}</small></div><span class="st ${admin?"ok":"no"}">${admin?"Activé":"Verrouillé"}</span></div></div><button class="btn s" onclick="askNotif()">🔔 Activer les notifications</button>${standalone?"":dip?'<button class="btn" onclick="install()">📲 Installer l’application</button>':'<p style="color:var(--tx2);font-size:13px;line-height:1.5;margin:10px 6px">Pour installer : Chrome (Android) menu ⋮ → Installer l’application. iPhone : Safari → Partager → Sur l’écran d’accueil.</p>'}<p style="color:var(--tx2);font-size:13px;line-height:1.5;margin:10px 6px">Les alertes s’affichent quand l’application est ouverte. Sur iPhone, ajoute d’abord la page à l’écran d’accueil.</p>`;
+  return top("Application","Réglages")+`<div class="card"><div class="row" style="cursor:pointer" onclick="sub='rules';render()"><div class="av" style="background:linear-gradient(135deg,#8b5cf6,#5b5bf0)">📜</div><div class="nm">Règles du groupe<small>Ce que tout le monde doit respecter</small></div><span style="color:var(--tx2);font-size:22px">›</span></div><div class="row" style="cursor:pointer" onclick="sub='admin';render()"><div class="av" style="background:linear-gradient(135deg,#f59f00,#f0587f)">🔑</div><div class="nm">Mode administrateur<small>${admin?"Vous pouvez modifier":"Réservé à l’administrateur"}</small></div><span class="st ${admin?"ok":"no"}">${admin?"Activé":"Verrouillé"}</span></div><div class="row" style="cursor:pointer" onclick="sub='cash';render()"><div class="av" style="background:linear-gradient(135deg,#12b886,#5b5bf0)">💰</div><div class="nm">Mode caissier<small>Pour enregistrer les versements</small></div><span class="st ${cashier?"ok":"no"}">${cashier?"Activé":"Verrouillé"}</span></div></div><button class="btn s" onclick="askNotif()">🔔 Activer les notifications</button>${standalone?"":dip?'<button class="btn" onclick="install()">📲 Installer l’application</button>':'<p style="color:var(--tx2);font-size:13px;line-height:1.5;margin:10px 6px">Pour installer : Chrome (Android) menu ⋮ → Installer l’application. iPhone : Safari → Partager → Sur l’écran d’accueil.</p>'}<p style="color:var(--tx2);font-size:13px;line-height:1.5;margin:10px 6px">Les alertes s’affichent quand l’application est ouverte. Sur iPhone, ajoute d’abord la page à l’écran d’accueil.</p>`;
 }
 function render(){
   $("app").innerHTML={home,paid,settings}[tab]();
@@ -221,14 +231,16 @@ function render(){
   if(fg){const off=326.7*(1-stats().pct/100);if(first){requestAnimationFrame(()=>requestAnimationFrame(()=>fg.style.strokeDashoffset=off));const c=$("cnt"),v=+c.dataset.v,t0=performance.now();(function f(t){const k=Math.min(1,(t-t0)/1300);c.textContent=n(Math.round(v*(1-Math.pow(1-k,3))));if(k<1)requestAnimationFrame(f)})(t0);first=false}else{fg.style.transition="none";fg.style.strokeDashoffset=off}}
 }
 function go(t){tab=t;sub="";render();scrollTo(0,0)}
-async function login(){const v=$("pin").value;if(CLOUD){try{await auth(v);await pull();admin=true;render();toast("Mode administrateur activé")}catch(e){toast("Code incorrect")}return}if(v===String(S.cfg.pin)){admin=true;render();toast("Mode local : données non partagées")}else toast("Code incorrect")}
-function add(){if(!admin)return;const v=$("nn").value.trim(),t=$("nt").value.trim();if(!v)return toast("Entre un nom");if(t.replace(/\D/g,"").length<6)return toast("Entre un numéro de téléphone valide");S.members.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:v,tel:t,g:newG,pays:[]});save();render();toast("Membre ajouté")}
+async function login(){const v=$("pin").value,c=sub==="cash";if(CLOUD){try{await auth(v,c?SB.cash:SB.email);await pull(true);if(c)cashier=true;else admin=true;render();toast(c?"Mode caissier activé":"Mode administrateur activé")}catch(e){toast("Code incorrect")}return}if(v===String(c?(S.cfg.cpin||"0000"):S.cfg.pin)){if(c)cashier=true;else admin=true;render();toast("Mode local : données non partagées")}else toast("Code incorrect")}
+async function add(){if(!admin)return;const v=$("nn").value.trim(),t=$("nt").value.trim(),ts=$("nts").checked;if(!v)return toast("Entre un nom");if(t.replace(/\D/g,"").length<6)return toast("Entre un numéro de téléphone valide");await pull(true);S.members.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:v,tel:t,g:newG,ts,pays:[]});save();render();toast("Membre ajouté")}
+function togTs(id){if(!admin)return;const m=S.members.find(x=>x.id===id);m.ts=!m.ts;save();render();toast(m.name+(m.ts?" : T-shirt ajouté":" : sans T-shirt"))}
+function allTs(){if(!admin)return;if(!confirm("Ajouter le T-shirt ("+n(S.cfg.tshirt||0)+" F) à TOUS les membres ? Les paiements déjà faits ne changent pas."))return;S.members.forEach(m=>m.ts=true);save();render();toast("T-shirt ajouté à tous")}
 function editTel(id){if(!admin)return;const m=S.members.find(x=>x.id===id),v=prompt("Numéro de téléphone de "+m.name,m.tel||"");if(v===null)return;m.tel=v.trim();save();render();toast("Numéro enregistré")}
-function addPay(id){if(!admin)return;const m=S.members.find(x=>x.id===id),r=Math.max(0,due(m)-got(m));const v=prompt("Versement de "+m.name+" (reste "+n(r)+" F)",r);if(v===null)return;const a=Math.round(+String(v).replace(/\s/g,"").replace(",","."));if(!(a>0))return toast("Montant invalide");(m.pays=m.pays||[]).push({a,d:new Date().toISOString()});save();render();toast(m.name+" : "+n(a)+" F reçus")}
-function undoPay(id){if(!admin)return;const m=S.members.find(x=>x.id===id);if(!m.pays||!m.pays.length)return toast("Aucun versement");const p=m.pays.pop();save();render();toast("Versement de "+n(p.a)+" F annulé")}
+async function addPay(id){if(!admin&&!cashier)return;let m=S.members.find(x=>x.id===id);const r=Math.max(0,due(m)-got(m));const v=prompt("Versement de "+m.name+" (reste "+n(r)+" F)",r);if(v===null)return;const a=Math.round(+String(v).replace(/\s/g,"").replace(",","."));if(!(a>0))return toast("Montant invalide");await pull(true);m=S.members.find(x=>x.id===id);if(!m)return render();(m.pays=m.pays||[]).push({a,d:new Date().toISOString(),by:admin?"admin":"caissier"});save();render();toast(m.name+" : "+n(a)+" F reçus")}
+async function undoPay(id){if(!admin&&!cashier)return;await pull(true);const m=S.members.find(x=>x.id===id);if(!m||!m.pays||!m.pays.length)return toast("Aucun versement");const p=m.pays.pop();save();render();toast("Versement de "+n(p.a)+" F annulé")}
 function rm(id){const m=S.members.find(x=>x.id===id);if(confirm("Supprimer "+m.name+" ?")){S.members=S.members.filter(x=>x.id!==id);save();render()}}
 function setMsg(){S.cfg.msg=$("msg").value.trim();S.cfg.msgDate=new Date().toLocaleDateString("fr-FR",{day:"numeric",month:"long"});save();toast("Annonce publiée")}
-function setAmt(){S.cfg.boy=+$("boy").value||0;S.cfg.girl=+$("girl").value||0;S.cfg.deadline=$("dl").value||S.cfg.deadline;save();render();toast("Cotisation enregistrée")}
+function setAmt(){S.cfg.boy=+$("boy").value||0;S.cfg.girl=+$("girl").value||0;S.cfg.tshirt=+$("tsh").value||0;S.cfg.deadline=$("dl").value||S.cfg.deadline;save();render();toast("Cotisation enregistrée")}
 async function setPin(){if(!admin)return;const v=$("np").value.trim(),mn=CLOUD?6:4;if(v.length<mn)return toast(mn+" caractères minimum");if(CLOUD){try{const r=await fetch(API+"/auth/v1/user",{method:"PUT",headers:H(await token()),body:JSON.stringify({password:v})});if(!r.ok)throw 0}catch(e){return toast("Échec du changement")}}else{S.cfg.pin=v;save()}$("np").value="";toast("Code modifié")}
 function share(){const s=stats(),t=`Cotisation Décembre\n${s.P.length}/${s.M.length} ont payé (${s.pct}%)\nCollecté : ${n(s.got)} F sur ${n(s.exp)} F\n${daysLeft()}\n\nMerci de régler votre part !`;window.open("https://wa.me/?text="+encodeURIComponent(t),"_blank")}
 function exp(){if(!admin)return;const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:"application/json"}));a.download="cotisation-sauvegarde.json";a.click();toast("Sauvegarde téléchargée")}
