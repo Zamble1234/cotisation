@@ -148,7 +148,9 @@ const full=m=>got(m)>=due(m);
 function stats(){
   const M=S.members,P=M.filter(full);
   const exp=M.reduce((a,m)=>a+due(m),0),gt=M.reduce((a,m)=>a+got(m),0);
-  return{M,P,exp,got:gt,pct:exp?Math.min(100,Math.round(gt/exp*100)):0};
+  const cap=M.reduce((a,m)=>a+Math.min(got(m),due(m)),0),rest=M.reduce((a,m)=>a+Math.max(0,due(m)-got(m)),0);
+  const B=M.filter(m=>m.g==="M"),G=M.filter(m=>m.g==="F");
+  return{M,P,exp,got:gt,rest,pct:exp?Math.round(cap/exp*100):0,B,G,bp:B.filter(full).length,gp:G.filter(full).length,bx:B.filter(m=>got(m)>due(m)).length,gx:G.filter(m=>got(m)>due(m)).length};
 }
 function daysLeft(){const d=new Date(S.cfg.deadline+"T23:59:59"),t=Math.ceil((d-new Date())/864e5);return t<0?"Terminé":t===0?"Dernier jour":t===1?"1 jour restant":t+" jours restants"}
 function dl(){const d=new Date(S.cfg.deadline+"T23:59:59"),t=Math.ceil((d-new Date())/864e5);return t<0?"terminé":t===0?"aujourd’hui":t+" j"}
@@ -160,14 +162,15 @@ function rows(){
   if(!M.length)return`<div class="empty"><b>Aucun membre pour l’instant</b>L’administrateur peut les ajouter dans Réglages.</div>`;
   const ql=q.toLowerCase(),l=M.filter(m=>m.name.toLowerCase().includes(ql)||(m.tel||"").includes(q));
   if(!l.length)return`<div class="empty"><b>Aucun résultat</b>Essaie un autre nom.</div>`;
-  return l.map(m=>`<div class="row">${badge(m)}<div class="nm2"><div class="ln"><span class="${full(m)?"p":""}">${esc(m.name)}</span></div><small>${tel(m)}${m.ts?" · 👕":""}</small></div><span class="amt">${got(m)>0&&!full(m)?n(got(m))+" / ":""}${n(due(m))} F</span></div>`).join("");
+  return l.map(m=>`<div class="row">${badge(m)}<div class="nm2"><div class="ln"><span class="${full(m)?"p":""}">${esc(m.name)}</span></div><small>${tel(m)}${m.ts?" · 👕":""}${got(m)>due(m)?" · +"+n(got(m)-due(m))+" F en plus":""}</small></div><span class="amt"${got(m)>due(m)?' style="color:var(--ok)"':""}>${got(m)>0&&!full(m)?n(got(m))+" / ":""}${n(Math.max(got(m),due(m)))} F</span></div>`).join("");
 }
 function home(){
   const s=stats(),dd=new Date(S.cfg.deadline+"T12:00:00").toLocaleDateString("fr-FR",{day:"numeric",month:"short"});
   return`<div class="top" style="margin:14px 4px 10px"><div><p>Jeunes · Décembre</p><h1 style="font-size:30px">Cotisation</h1></div><span class="pill">Limite <b>${dd}</b> · ${dl()}</span></div>
   <div class="card hero" style="padding:12px 16px;gap:14px"><div class="ring" style="width:84px;height:84px"><svg width="128" height="128" viewBox="0 0 128 128" style="width:100%;height:100%"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c7cff"/><stop offset="1" stop-color="#f0587f"/></linearGradient></defs><circle class="bg" cx="64" cy="64" r="52"/><circle class="fg" id="fg" cx="64" cy="64" r="52"/></svg><b style="font-size:19px">${s.pct}%</b></div>
   <div><small>Total collecté</small><div class="sum" style="font-size:24px;margin:1px 0 4px"><span style="margin:0;font-size:inherit;color:inherit;letter-spacing:inherit" id="cnt" data-v="${s.got}">${first?0:n(s.got)}</span><span style="font-size:13px">FCFA</span></div>
-  <div class="meta" style="font-size:12px;line-height:1.45">Reste <b>${n(Math.max(0,s.exp-s.got))} F</b> · ${s.P.length}/${s.M.length} ont tout payé<br>Garçons ${n(S.cfg.boy)} F · Filles ${n(S.cfg.girl)} F · 👕 ${n(S.cfg.tshirt||0)} F</div></div></div>
+  <div class="meta" style="font-size:12px;line-height:1.45">Reste <b>${n(s.rest)} F</b> · ${s.P.length}/${s.M.length} ont tout payé<br>Garçons ${n(S.cfg.boy)} F · Filles ${n(S.cfg.girl)} F${S.cfg.tshirt?" · 👕 "+n(S.cfg.tshirt)+" F":""}</div></div></div>
+  <div style="display:flex;gap:8px;margin-top:10px"><div class="card" style="flex:1;padding:9px 12px"><div style="font-size:12px;color:var(--tx2)">Garçons payés</div><div style="font-size:21px;font-weight:800;letter-spacing:-.5px">${s.bp}<span style="font-size:13px;color:var(--tx2);font-weight:600"> / ${s.B.length}</span></div>${s.bx?`<div style="font-size:11.5px;color:var(--ok)">dont ${s.bx} ont versé plus</div>`:""}</div><div class="card" style="flex:1;padding:9px 12px"><div style="font-size:12px;color:var(--tx2)">Filles payées</div><div style="font-size:21px;font-weight:800;letter-spacing:-.5px">${s.gp}<span style="font-size:13px;color:var(--tx2);font-weight:600"> / ${s.G.length}</span></div>${s.gx?`<div style="font-size:11.5px;color:var(--ok)">dont ${s.gx} ont versé plus</div>`:""}</div></div>
   <div class="card ann" style="margin-top:10px;padding:9px 14px;gap:10px;align-items:center"><div class="ic" style="width:28px;height:28px;font-size:14px;border-radius:9px">📣</div><p style="font-size:13.5px;line-height:1.35">${esc(S.cfg.msg||"Aucune annonce pour le moment.")}</p></div>
   <h2 style="margin:16px 4px 8px;font-size:18px">Membres <small>${S.members.length}</small></h2>
   <div class="card search" style="height:42px;margin-bottom:10px"><span>🔎</span><input id="q" placeholder="Rechercher un nom ou un numéro" value="${esc(q)}" oninput="q=this.value;$('list').innerHTML=rows()"></div>
